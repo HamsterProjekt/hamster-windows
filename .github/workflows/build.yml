@@ -102,7 +102,9 @@ jobs:
         shell: pwsh
         run: |
           . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
-          craft kirigami
+          # Qt Tools pulls in LLVM (a 612 MB download) only for qdoc and
+          # the clang parts of lupdate, which this build does not use.
+          craft --options libs/llvm.ignored=True kirigami
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Show the Qt that Craft installed
