@@ -56,7 +56,7 @@ jobs:
 
       - name: Restore KDE Craft
         id: craft-cache
-        uses: actions/cache@v6
+        uses: actions/cache/restore@v6
         with:
           path: |
             C:\CraftRoot
@@ -106,6 +106,18 @@ jobs:
           # the clang parts of lupdate, which this build does not use.
           craft --options libs/llvm.ignored=True kirigami
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      # Saved here rather than at the end of the job, so a failing build or
+      # test does not throw away a Craft install that worked.
+      - name: Save KDE Craft
+        if: steps.craft-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            C:\CraftRoot
+            !C:\CraftRoot\download
+            !C:\CraftRoot\build
+          key: ${{ env.CRAFT_CACHE }}
 
       - name: Show the Qt that Craft installed
         shell: pwsh
