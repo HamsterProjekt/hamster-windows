@@ -1,0 +1,9 @@
+[package]
+name = "hamster-core"
+description = "Hamster's Markdown storage, fact parser and reports, without Qt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
