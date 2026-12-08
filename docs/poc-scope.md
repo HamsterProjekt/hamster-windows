@@ -299,8 +299,9 @@ built cxx-qt against Craft. Check them again after WP0.
   `HAMSTER_KDE=`), the same way `hamster-kde` finds `../hamster`. CI checks
   out both repositories. It is on GitHub as
   `HamsterProjekt/hamster-windows`.
-- **D4.** Do you have a Windows 11 machine or VM? CI covers WP0 to WP2 and
-  WP4. WP3 and WP5 need a person at a screen.
+- **D4. Decided 2026-12-08: a Windows 11 machine is available** for what
+  CI cannot check: the window on a real desktop (WP0's exit), and WP3 and
+  WP5, which need a person at a screen. CI covers WP0 to WP2 and WP4.
 - **D5.** Should the WP1 fix be offered upstream to `projecthamster/hamster`
   later?
 
