@@ -86,15 +86,39 @@ backend) or to Qt Quick Controls without Kirigami. Then decide again.
 Exit: the window opens on Windows 11 and the CI job is green. Record the Qt,
 Kirigami and cxx-qt versions.
 
-**Status (2026-12-08): Linux passes, Windows not run yet.**
+**Status (2026-12-08): CI green on Linux and Windows. Still open: the
+window on a real Windows 11 desktop (D4).**
 
 - Linux: on Kubuntu 26.04 with Qt 6.10.2, Kirigami 6.24.0, cxx-qt 0.10.0
   and Rust 1.99, the spike builds. `--smoke-test` exits 0: the Kirigami
   window loads, calls Rust and draws a frame. With a broken QML import it
   exits 1 at once, as it should.
-- Windows: the `windows` job in `.github/workflows/build.yml` runs the same
-  test on `windows-2025` (MSVC 2022) with Craft's binary cache. It runs once
-  the branch is pushed.
+- Windows: the `windows` job in `.github/workflows/build.yml` builds the
+  same crate on `windows-2025` and passes the smoke test with the windows
+  platform and the software renderer. Versions: Qt 6.12.0 and Kirigami
+  6.32.0 from Craft's binary cache 26.10 (`windows-cl-msvc2022-x86_64`,
+  RelWithDebInfo), cxx-qt 0.10.0, MSVC toolset 14.44. `windeployqt` makes
+  a runnable folder of 71 MB, uploaded as the `hamster-windows-spike`
+  artifact. That first folder lacked Kirigami's own libraries
+  (`Kirigami.dll` and others), which windeployqt does not copy; the
+  smoke test missed it because Craft was on PATH. CI now adds them and
+  runs the smoke test on the folder alone.
+- CI cost: the saved Craft install is 891 MB in the Actions cache. With
+  the cache, the Windows job should take about five minutes; the Rust
+  build alone took four. A run with the cache has not been timed yet.
+  Without the cache, Craft takes 7 minutes to over an hour, depending on
+  the files.kde.org mirror the runner is sent to.
+- What it took on the runner (all in the workflow and
+  `.github/craftenv.ps1`):
+  - Craft and its blueprints come from KDE's GitHub mirrors, because
+    invent.kde.org answers GitHub's runners with 403.
+  - `ANDROID_SDK_ROOT` and `ANDROID_NDK` are removed before the Craft
+    bootstrap. Otherwise Craft assumes an Android build, picks
+    MinSizeRel, misses the binary cache and compiles everything.
+  - LLVM is skipped (`libs/llvm.ignored=True`). Qt Tools wants it only for
+    qdoc and lupdate, and it is a 612 MB download.
+  - `craftenv.ps1` is loaded through a wrapper, because it clears the
+    console and changes folder, which a CI step cannot use.
 - Choices made:
   - `QGuiApplication`, not `QApplication`.
   - cxx-qt-build without `link_qt_object_files`, which needs mold, lld or
@@ -259,7 +283,7 @@ built cxx-qt against Craft. Check them again after WP0.
 
 | Risk or assumption | Confidence | Mitigation |
 |---|---|---|
-| cxx-qt works with the Qt and Kirigami versions Craft builds on MSVC | **Low**, not verified | WP0 is a gate of two days |
+| cxx-qt works with the Qt and Kirigami versions Craft builds on MSVC | **High**. Builds and draws a frame in CI with Qt 6.12.0, Kirigami 6.32.0, cxx-qt 0.10.0 | Confirm on a Windows 11 desktop (D4) |
 | The existing QML depends only on `bus`, `settings` and `app`, with no Python-specific behaviour | Medium. Checked by grepping the context properties only | WP3 runs the QML against the Rust objects on Linux first |
 | The Rust core can reproduce the JSON shapes of `hamster-service` | Medium | Compare against the real service on the same files (WP3.1) |
 | Activity and category editing in Markdown has no Kotlin template | Known | Port from `markdown.py`. That's included in the 5 to 7 days |
@@ -276,10 +300,11 @@ built cxx-qt against Craft. Check them again after WP0.
   the `hamster-core` and `hamster-win` crates. The QML is not copied: the
   build reads it from a sibling checkout at `../hamster-kde` (override with
   `HAMSTER_KDE=`), the same way `hamster-kde` finds `../hamster`. CI checks
-  out both repositories. The repository exists locally. Putting it on
-  GitHub, which WP0's Windows CI job needs, waits for your go-ahead.
-- **D4.** Do you have a Windows 11 machine or VM? CI covers WP0 to WP2 and
-  WP4. WP3 and WP5 need a person at a screen.
+  out both repositories. It is on GitHub as
+  `HamsterProjekt/hamster-windows`.
+- **D4. Decided 2026-12-08: a Windows 11 machine is available** for what
+  CI cannot check: the window on a real desktop (WP0's exit), and WP3 and
+  WP5, which need a person at a screen. CI covers WP0 to WP2 and WP4.
 - **D5.** Should the WP1 fix be offered upstream to `projecthamster/hamster`
   later?
 
@@ -291,7 +316,6 @@ built cxx-qt against Craft. Check them again after WP0.
 - `hamster-kde`: branch `feat/qml-platform-sections` (WP3.5: hide the
   Linux-only sections when `settings` says they aren't available), one small
   pull request.
-- `hamster-windows`: WP0 and WP2 to WP5. While the repository is local only,
-  the work goes in local branches. Once it's on GitHub, it goes through pull
-  requests as in the other repositories.
+- `hamster-windows`: WP0 and WP2 to WP5, through pull requests as in the
+  other repositories.
 - Nothing is pushed and no pull request is opened without your go-ahead.
