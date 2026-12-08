@@ -99,7 +99,10 @@ window on a real Windows 11 desktop (D4).**
   6.32.0 from Craft's binary cache 26.10 (`windows-cl-msvc2022-x86_64`,
   RelWithDebInfo), cxx-qt 0.10.0, MSVC toolset 14.44. `windeployqt` makes
   a runnable folder of 71 MB, uploaded as the `hamster-windows-spike`
-  artifact.
+  artifact. That first folder lacked Kirigami's own libraries
+  (`Kirigami.dll` and others), which windeployqt does not copy; the
+  smoke test missed it because Craft was on PATH. CI now adds them and
+  runs the smoke test on the folder alone.
 - CI cost: the saved Craft install is 891 MB in the Actions cache. With
   the cache, the Windows job should take about five minutes; the Rust
   build alone took four. A run with the cache has not been timed yet.
