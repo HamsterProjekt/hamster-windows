@@ -1,0 +1,19 @@
+[package]
+name = "hamster-win"
+description = "Hamster for Windows: runs the Qt Quick windows of hamster-kde on hamster-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "hamster"
+path = "src/main.rs"
+
+[dependencies]
+cxx = "1"
+cxx-qt = "0.10"
+cxx-qt-lib = { version = "0.10", features = ["qt_full"] }
+
+[build-dependencies]
+cxx-qt-build = "0.10"

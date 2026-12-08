@@ -1,0 +1,137 @@
+# Builds Hamster for Windows and runs its smoke test: the Kirigami window
+# loads, calls into Rust, draws one frame and quits (exit 0). Exit 1 means
+# the QML did not load, 3 that no frame came.
+#
+# Windows: Qt and Kirigami come from KDE Craft's binary cache (MSVC 2022),
+# installed in C:\CraftRoot and kept in the Actions cache. To rebuild it,
+# raise CRAFT_CACHE.
+#
+# Linux: Qt and Kirigami from Ubuntu 26.04, as hamster-kde uses.
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (Ubuntu 26.04)
+    runs-on: ubuntu-24.04
+    container: ubuntu:26.04
+    steps:
+      - name: Install Rust, Qt and Kirigami
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates git cargo rustc g++ \
+            qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools \
+            qml6-module-org-kde-kirigami
+      - uses: actions/checkout@v7
+      - name: Build
+        run: cargo build --locked
+      - name: Test
+        run: cargo test --locked
+      - name: Smoke test
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: timeout 60 target/debug/hamster --smoke-test
+
+  windows:
+    name: Windows (MSVC 2022, KDE Craft)
+    runs-on: windows-2025
+    env:
+      CRAFT_ROOT: C:\CraftRoot
+      CRAFT_CACHE: craft-msvc2022-kirigami-v1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore KDE Craft
+        id: craft-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            C:\CraftRoot
+            !C:\CraftRoot\download
+            !C:\CraftRoot\build
+          key: ${{ env.CRAFT_CACHE }}
+
+      - name: Install KDE Craft
+        if: steps.craft-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          $bootstrap = Join-Path $env:RUNNER_TEMP "CraftBootstrap.py"
+          Invoke-WebRequest -Uri "https://invent.kde.org/packaging/craft/-/raw/master/setup/CraftBootstrap.py" -OutFile $bootstrap
+          python $bootstrap --prefix $env:CRAFT_ROOT --use-defaults
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Install Qt and Kirigami with Craft
+        if: steps.craft-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          craft kirigami
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Show the Qt that Craft installed
+        shell: pwsh
+        run: |
+          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          $qmake = (Get-Command qmake6, qmake -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+          if (-not $qmake) { Write-Error "no qmake in Craft"; exit 1 }
+          "QMAKE=$qmake" | Out-File -FilePath $env:GITHUB_ENV -Append
+          & $qmake -query
+          craft --version
+          Get-ChildItem "$env:CRAFT_ROOT\qml\org\kde" -Name
+
+      - name: Build
+        shell: pwsh
+        run: |
+          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          cargo build --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test
+        shell: pwsh
+        run: |
+          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          cargo test --locked --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Smoke test (windows platform, software renderer)
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          QT_QUICK_BACKEND: software
+        run: |
+          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          $env:HAMSTER_QML_IMPORT_PATH = & $env:QMAKE -query QT_INSTALL_QML
+          .\target\release\hamster.exe --smoke-test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Make a runnable folder (windeployqt)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          New-Item -ItemType Directory -Force dist\hamster | Out-Null
+          Copy-Item target\release\hamster.exe dist\hamster\
+          windeployqt --release --qmldir hamster-win\qml --qmlimport (& $env:QMAKE -query QT_INSTALL_QML) dist\hamster\hamster.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload the runnable folder
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: hamster-windows-spike
+          path: dist\hamster
+          if-no-files-found: ignore
+          retention-days: 14
