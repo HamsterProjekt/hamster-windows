@@ -156,17 +156,61 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Make a runnable folder (windeployqt)
-        continue-on-error: true
         shell: pwsh
         run: |
           . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
-          New-Item -ItemType Directory -Force dist\hamster | Out-Null
-          Copy-Item target\release\hamster.exe dist\hamster\
-          windeployqt --release --qmldir hamster-win\qml --qmlimport (& $env:QMAKE -query QT_INSTALL_QML) dist\hamster\hamster.exe
+          $dist = "dist\hamster"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item target\release\hamster.exe $dist
+          windeployqt --release --qmldir hamster-win\qml --qmlimport (& $env:QMAKE -query QT_INSTALL_QML) "$dist\hamster.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # windeployqt copies the Kirigami QML plugins, but not the
+          # libraries they load (Kirigami.dll, KirigamiPlatform.dll, ...),
+          # which are not Qt's. Copy every DLL that something in the folder
+          # imports from Craft's bin folder, until nothing is missing.
+          $craftBin = "$env:CRAFT_ROOT\bin"
+          if (-not (Get-Command dumpbin -ErrorAction SilentlyContinue)) {
+            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+            $found = & $vswhere -latest -products * -find "VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1
+            if (-not $found) { Write-Error "dumpbin not found"; exit 1 }
+            Set-Alias dumpbin $found
+          }
+          do {
+            $copied = 0
+            $present = @{}
+            Get-ChildItem $dist -Recurse -Filter *.dll | ForEach-Object { $present[$_.Name.ToLower()] = $true }
+            $binaries = Get-ChildItem $dist -Recurse -Include *.dll, *.exe
+            foreach ($binary in $binaries) {
+              $imports = dumpbin /nologo /dependents $binary.FullName |
+                Select-String -Pattern '^\s+(\S+\.dll)\s*$' |
+                ForEach-Object { $_.Matches[0].Groups[1].Value }
+              foreach ($dll in $imports) {
+                $source = Join-Path $craftBin $dll
+                if (-not $present[$dll.ToLower()] -and (Test-Path $source)) {
+                  Copy-Item $source $dist
+                  $present[$dll.ToLower()] = $true
+                  Write-Output "Added $dll (needed by $($binary.Name))"
+                  $copied++
+                }
+              }
+            }
+          } while ($copied -gt 0)
+
+      # The same check as above, but on the folder that is uploaded, with
+      # nothing from Craft on PATH: what a user gets after unzipping it.
+      - name: Smoke test the runnable folder on its own
+        timeout-minutes: 2
+        shell: pwsh
+        env:
+          QT_QUICK_BACKEND: software
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+          .\dist\hamster\hamster.exe --smoke-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      # Uploaded even when the test above fails, to look at it by hand.
       - name: Upload the runnable folder
-        if: success()
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: hamster-windows-spike
