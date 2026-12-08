@@ -101,14 +101,14 @@ jobs:
         if: steps.craft-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
           craft kirigami
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Show the Qt that Craft installed
         shell: pwsh
         run: |
-          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
           $qmake = (Get-Command qmake6, qmake -ErrorAction SilentlyContinue | Select-Object -First 1).Source
           if (-not $qmake) { Write-Error "no qmake in Craft"; exit 1 }
           "QMAKE=$qmake" | Out-File -FilePath $env:GITHUB_ENV -Append
@@ -119,14 +119,14 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
           cargo build --locked --release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Test
         shell: pwsh
         run: |
-          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
           cargo test --locked --release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -136,7 +136,7 @@ jobs:
         env:
           QT_QUICK_BACKEND: software
         run: |
-          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
           $env:HAMSTER_QML_IMPORT_PATH = & $env:QMAKE -query QT_INSTALL_QML
           .\target\release\hamster.exe --smoke-test
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -145,7 +145,7 @@ jobs:
         continue-on-error: true
         shell: pwsh
         run: |
-          . "$env:CRAFT_ROOT\craft\craftenv.ps1"
+          . "$env:GITHUB_WORKSPACE\.github\craftenv.ps1"
           New-Item -ItemType Directory -Force dist\hamster | Out-Null
           Copy-Item target\release\hamster.exe dist\hamster\
           windeployqt --release --qmldir hamster-win\qml --qmlimport (& $env:QMAKE -query QT_INSTALL_QML) dist\hamster\hamster.exe
