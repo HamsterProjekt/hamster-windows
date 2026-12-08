@@ -80,11 +80,22 @@ jobs:
         if: steps.craft-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
+          # The runner image sets these for its Android SDK. Craft takes
+          # them to mean an Android build and picks MinSizeRel, for which
+          # KDE publishes no Windows binaries: everything then builds from
+          # source. Without them Craft uses RelWithDebInfo, which is cached.
+          Remove-Item Env:ANDROID_SDK_ROOT, Env:ANDROID_NDK -ErrorAction SilentlyContinue
           $source = Join-Path $env:RUNNER_TEMP "craft"
           git clone --depth 1 https://github.com/KDE/craft $source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python "$source\setup\CraftBootstrap.py" --prefix $env:CRAFT_ROOT --use-defaults --localDev $source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $settings = Get-Content "$env:CRAFT_ROOT\etc\CraftSettings.ini"
+          $settings | Select-String -Pattern '^(ABI|BuildType)\s*='
+          if (-not ($settings -match '^BuildType\s*=\s*RelWithDebInfo\s*$')) {
+            Write-Error "Craft is not set to RelWithDebInfo; the binary cache would be missed."
+            exit 1
+          }
 
       - name: Install Qt and Kirigami with Craft
         if: steps.craft-cache.outputs.cache-hit != 'true'
