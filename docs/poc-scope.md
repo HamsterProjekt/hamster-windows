@@ -86,6 +86,20 @@ backend) or to Qt Quick Controls without Kirigami. Then decide again.
 Exit: the window opens on Windows 11 and the CI job is green. Record the Qt,
 Kirigami and cxx-qt versions.
 
+**Status (2026-12-08): Linux passes, Windows not run yet.**
+
+- Linux: on Kubuntu 26.04 with Qt 6.10.2, Kirigami 6.24.0, cxx-qt 0.10.0
+  and Rust 1.99, the spike builds. `--smoke-test` exits 0: the Kirigami
+  window loads, calls Rust and draws a frame. With a broken QML import it
+  exits 1 at once, as it should.
+- Windows: the `windows` job in `.github/workflows/build.yml` runs the same
+  test on `windows-2025` (MSVC 2022) with Craft's binary cache. It runs once
+  the branch is pushed.
+- Choices made:
+  - `QGuiApplication`, not `QApplication`.
+  - cxx-qt-build without `link_qt_object_files`, which needs mold, lld or
+    gold on Linux and wasn't needed.
+
 ### WP1: line endings in the Python reference (half a day)
 
 `storage/markdown.py:311` opens the temporary file with

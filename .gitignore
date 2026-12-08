@@ -4,3 +4,5 @@
 *.pdb
 .vs/
 .idea/
+# written by cxx-qt-build for the QML language server; holds local paths
+.qmlls.ini

@@ -1,0 +1,13 @@
+# Dependabot keeps the GitHub Actions of the workflows up to date, in one
+# pull request a week. Cargo dependencies are updated by hand for now.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: CI

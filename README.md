@@ -26,10 +26,31 @@ at `../hamster-kde`; set `HAMSTER_KDE=` to use another path.
 
 ## Build and test
 
+You need Rust 1.88 or later, a C++ compiler, and Qt 6 with Kirigami.
+
+- **Linux** (Ubuntu or Kubuntu 26.04), for development:
+
+  ```bash
+  sudo apt install cargo g++ qt6-base-dev qt6-declarative-dev qt6-declarative-dev-tools qml6-module-org-kde-kirigami
+  ```
+
+- **Windows**: Qt and Kirigami from [KDE Craft](https://community.kde.org/Craft)
+  with MSVC 2022. `.github/workflows/build.yml` shows the exact steps.
+
 ```bash
 cargo build
 cargo test
 ```
+
+The smoke test opens the window, draws one frame and quits. Exit code 0
+means it worked:
+
+```bash
+QT_QPA_PLATFORM=offscreen target/debug/hamster --smoke-test
+```
+
+If Kirigami is not on Qt's own QML import path, as with a Craft install, set
+`HAMSTER_QML_IMPORT_PATH` to the folder that holds `org/kde/kirigami`.
 
 ## Licence
 

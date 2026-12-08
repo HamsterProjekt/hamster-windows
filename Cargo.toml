@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["hamster-core"]
+members = ["hamster-core", "hamster-win"]
 
 [workspace.package]
 version = "0.0.1"
