@@ -64,13 +64,26 @@ jobs:
             !C:\CraftRoot\build
           key: ${{ env.CRAFT_CACHE }}
 
+      # invent.kde.org refuses GitHub's runners (403), so Craft comes from
+      # KDE's GitHub mirrors: its own code with --localDev, and every git
+      # clone of invent.kde.org/<group>/<name> is sent to github.com/KDE/<name>.
+      # Qt and Kirigami themselves come from files.kde.org.
+      - name: Use KDE's GitHub mirrors
+        shell: pwsh
+        run: |
+          foreach ($group in "packaging", "frameworks", "sdk", "libraries") {
+            git config --global --add url."https://github.com/KDE/".insteadOf "https://invent.kde.org/$group/"
+          }
+          git config --global --get-all url."https://github.com/KDE/".insteadOf
+
       - name: Install KDE Craft
         if: steps.craft-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
-          $bootstrap = Join-Path $env:RUNNER_TEMP "CraftBootstrap.py"
-          Invoke-WebRequest -Uri "https://invent.kde.org/packaging/craft/-/raw/master/setup/CraftBootstrap.py" -OutFile $bootstrap
-          python $bootstrap --prefix $env:CRAFT_ROOT --use-defaults
+          $source = Join-Path $env:RUNNER_TEMP "craft"
+          git clone --depth 1 https://github.com/KDE/craft $source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python "$source\setup\CraftBootstrap.py" --prefix $env:CRAFT_ROOT --use-defaults --localDev $source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Install Qt and Kirigami with Craft
